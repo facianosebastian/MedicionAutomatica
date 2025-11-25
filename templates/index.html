@@ -1,0 +1,620 @@
+<!DOCTYPE html>
+<!--
+Medidas Electrónicas II
+
+Grupo 5
+- Sebastián Faciano
+- Brian Ferreyra
+- José María Basgall
+- Alejandro Civitillo
+
+Trabajo práctico de automatización de mediciones y visualización de resultados.
+Realizado y probado para caracterizar el hfe de un transistor.
+-->
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ahoraCSV - Visualizador CSV (Minimalista)</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>📊</text></svg>">
+    <script src="/static/js/plotly.min.js"></script>
+    <style>
+        
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            line-height: 1.6;
+            color: #333;
+            background-color: #f8f9fa;
+        }
+        
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+            padding: 20px;
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        
+        .header h1 {
+            font-size: 2.5em;
+            color: #2c3e50;
+            margin-bottom: 10px;
+        }
+        
+        .header .subtitle {
+            color: #7f8c8d;
+            font-size: 1.1em;
+        }
+        
+        .main-content {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+        
+        .top-panel {
+            display: flex;
+            gap: 20px;
+            flex-wrap: wrap;
+        }
+        
+        .bottom-panel {
+            display: flex;
+            gap: 20px;
+            flex-wrap: wrap;
+        }
+        
+        .panel {
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            padding: 20px;
+            margin-bottom: 20px;
+        }
+        
+        .chart-panel {
+            flex: 2;
+            min-width: 500px;
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            padding: 20px;
+            margin-bottom: 20px;
+        }
+        
+        .config-panel {
+            flex: 1;
+            min-width: 300px;
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            padding: 20px;
+            margin-bottom: 20px;
+        }
+        
+        .panel-title {
+            font-size: 1.3em;
+            font-weight: 600;
+            margin-bottom: 15px;
+            color: #2c3e50;
+            border-bottom: 2px solid #3498db;
+            padding-bottom: 8px;
+        }
+        
+        .file-list {
+            max-height: 300px;
+            overflow-y: auto;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+        }
+        
+        .file-item {
+            padding: 12px;
+            border-bottom: 1px solid #eee;
+            cursor: pointer;
+            transition: background-color 0.2s;
+        }
+        
+        .file-item:hover {
+            background-color: #f8f9fa;
+        }
+        
+        .file-item.selected {
+            background-color: #3498db;
+            color: white;
+        }
+        
+        .file-item:last-child {
+            border-bottom: none;
+        }
+        
+        .file-name {
+            font-weight: 600;
+            margin-bottom: 4px;
+        }
+        
+        .file-info {
+            font-size: 0.9em;
+            color: #666;
+        }
+        
+        .file-item.selected .file-info {
+            color: #e8f4fd;
+        }
+        
+        .form-group {
+            margin-bottom: 15px;
+        }
+        
+        .form-label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: 500;
+            color: #2c3e50;
+        }
+        
+        .form-select {
+            width: 100%;
+            padding: 8px 12px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-size: 14px;
+            background-color: white;
+        }
+        
+        .form-select:focus {
+            outline: none;
+            border-color: #3498db;
+            box-shadow: 0 0 0 2px rgba(52, 152, 219, 0.2);
+        }
+        
+        .form-row {
+            display: flex;
+            gap: 15px;
+            flex-wrap: wrap;
+        }
+        
+        .form-row .form-group {
+            flex: 1;
+            min-width: 150px;
+        }
+        
+        .btn {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 4px;
+            font-size: 14px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s;
+            text-decoration: none;
+            display: inline-block;
+        }
+        
+        .btn-primary {
+            background-color: #3498db;
+            color: white;
+        }
+        
+        .btn-primary:hover {
+            background-color: #2980b9;
+        }
+        
+        .btn:disabled {
+            background-color: #bdc3c7;
+            cursor: not-allowed;
+        }
+        
+        .btn-secondary {
+            background-color: #95a5a6;
+            color: white;
+        }
+        
+        .btn-secondary:hover {
+            background-color: #7f8c8d;
+        }
+        
+        .chart-container {
+            height: 500px;
+            margin-top: 20px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            background: white;
+        }
+        
+        .loading {
+            display: none;
+            text-align: center;
+            padding: 40px;
+            color: #7f8c8d;
+        }
+        
+        .loading.show {
+            display: block;
+        }
+        
+        .spinner {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 2px solid #f3f3f3;
+            border-top: 2px solid #3498db;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin-right: 10px;
+        }
+        
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        
+        .status-message {
+            padding: 12px 16px;
+            border-radius: 4px;
+            margin: 15px 0;
+            font-weight: 500;
+        }
+        
+        .status-success {
+            background-color: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+        
+        .status-error {
+            background-color: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+        
+        .status-warning {
+            background-color: #fff3cd;
+            color: #856404;
+            border: 1px solid #ffeaa7;
+        }
+        
+        .file-info-panel {
+            margin-top: 20px;
+        }
+        
+        .info-item {
+            margin-bottom: 8px;
+            padding: 8px 0;
+            border-bottom: 1px solid #eee;
+        }
+        
+        .info-item:last-child {
+            border-bottom: none;
+        }
+        
+        .info-label {
+            font-weight: 600;
+            color: #2c3e50;
+        }
+        
+        .info-value {
+            color: #7f8c8d;
+        }
+        
+        .chart-instructions {
+            text-align: center;
+            color: #7f8c8d;
+            font-style: italic;
+            margin-top: 20px;
+            padding: 20px;
+        }
+        
+        @media (max-width: 768px) {
+            .top-panel {
+                flex-direction: column;
+            }
+            
+            .bottom-panel {
+                flex-direction: column;
+            }
+            
+            .form-row {
+                flex-direction: column;
+            }
+            
+            .header h1 {
+                font-size: 2em;
+            }
+            
+            .chart-panel {
+                min-width: auto;
+            }
+            
+            .config-panel {
+                min-width: auto;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>CSVer</h1>
+            <div class="subtitle">Visualizador de Archivos CSV</div>
+        </div>
+        
+        <div class="main-content">
+            <div class="top-panel">
+                <div class="chart-panel">
+                    <div class="panel-title">
+                        Gráfico
+                    </div>
+                    
+                    <div class="loading" id="loading">
+                        <div class="spinner"></div>
+                        Cargando...
+                    </div>
+                    
+                    <div class="chart-container" id="chart-container">
+                        <div class="chart-instructions">
+                            Seleccione un archivo CSV para comenzar.<br>
+                            Los gráficos aparecerán en esta pantalla.
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="config-panel">
+                    <div class="panel-title">Configuración del Gráfico</div>
+                    
+                    <div class="form-group">
+                        <label class="form-label">Eje X:</label>
+                        <select class="form-select" id="x-column">
+                            <option value="">Seleccionar columna...</option>
+                        </select>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label class="form-label">Eje Y:</label>
+                        <select class="form-select" id="y-column">
+                            <option value="">Seleccionar columna...</option>
+                        </select>
+                    </div>
+                    
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label class="form-label">Escala X:</label>
+                            <select class="form-select" id="x-scale">
+                                <option value="linear">Lineal</option>
+                                <option value="log">Logarítmica</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Escala Y:</label>
+                            <select class="form-select" id="y-scale">
+                                <option value="linear">Lineal</option>
+                                <option value="log">Logarítmica</option>
+                            </select>
+                        </div>
+                    </div>
+                    
+                    <div style="margin-top: 20px;">
+                        <button class="btn btn-primary" id="create-chart" disabled>
+                            Crear Gráfico
+                        </button>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="bottom-panel">
+                <div class="panel">
+                    <div class="panel-title">
+                        Archivos CSV
+                    </div>
+                    <div class="file-list" id="csv-files-list">
+                        {% for file in archivosCSV %}
+                        <div class="file-item" data-filename="{{ file.name }}">
+                            <div class="file-name">{{ file.name }}</div>
+                            <div class="file-info">
+                                {{ file.size }} bytes<br>
+                                Modificado: {{ file.modified }}
+                            </div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+                
+                <div class="panel file-info-panel" id="file-info" style="display: none;">
+                    <div class="panel-title">Información del Archivo</div>
+                    <div id="file-details">
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div id="status-message" class="status-message" style="display: none;"></div>
+    </div>
+
+    <script>
+        let archivoActual = null;
+        let columnas = [];
+        let chart = null;
+        let yColumnCounter = 1;
+
+        function loadCSVFile(filename) {
+            archivoActual = filename;
+            showLoading(true);
+            
+            fetch('/cargar_csv', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ filename: filename })
+            })
+            .then(response => response.json())
+            .then(data => {
+                showLoading(false);
+                if (data.exito) {
+                    columnas = data.columnas;
+                    updateColumnSelectors();
+                    showFileInfo(data);
+                    showStatus('Archivo cargado exitosamente', 'success');
+                } else {
+                    showStatus('Error: ' + data.mensaje, 'error');
+                }
+            })
+            .catch(error => {
+                showLoading(false);
+                showStatus('Error cargando archivo: ' + error.message, 'error');
+            });
+        }
+
+        function updateColumnSelectors() {
+            const xSelect = document.getElementById('x-column');
+            const ySelect = document.getElementById('y-column');
+            
+            [xSelect, ySelect].forEach(select => {
+                select.innerHTML = '<option value="">Seleccionar columna...</option>';
+            });
+            
+            columnas.forEach(column => {
+                [xSelect, ySelect].forEach(select => {
+                    const option = document.createElement('option');
+                    option.value = column;
+                    option.textContent = column;
+                    select.appendChild(option);
+                });
+            });
+        }
+
+        function checkChartButton() {
+            const xColumn = document.getElementById('x-column').value;
+            const yColumn = document.getElementById('y-column').value;
+            
+            document.getElementById('create-chart').disabled = !xColumn || !yColumn;
+        }
+
+        function showFileInfo(data) {
+            const fileInfoDiv = document.getElementById('file-info');
+            const fileDetailsDiv = document.getElementById('file-details');
+            
+            if (fileInfoDiv && fileDetailsDiv) {
+                fileInfoDiv.style.display = 'block';
+                fileDetailsDiv.innerHTML = `
+                    <div class="info-item">
+                        <span class="info-label">Archivo:</span>
+                        <span class="info-value">${data.filename || archivoActual}</span>
+                    </div>
+                    <div class="info-item">
+                        <span class="info-label">Columnas:</span>
+                        <span class="info-value">${data.columnas ? data.columnas.length : columnas.length}</span>
+                    </div>
+                    <div class="info-item">
+                        <span class="info-label">Filas:</span>
+                        <span class="info-value">${data.mensaje ? data.mensaje.match(/\d+/)?.[0] || 'N/A' : 'N/A'}</span>
+                    </div>
+                    <div class="info-item">
+                        <span class="info-label">Estado:</span>
+                        <span class="info-value">${data.mensaje || 'Cargado'}</span>
+                    </div>
+                `;
+            }
+        }
+
+        function createChart() {
+            const xColumn = document.getElementById('x-column').value;
+            const yColumn = document.getElementById('y-column').value;
+            
+            const xScale = document.getElementById('x-scale').value;
+            const yScale = document.getElementById('y-scale').value;
+            
+            if (!xColumn || !yColumn) {
+                showStatus('Selecciona una columna X y una Y', 'warning');
+                return;
+            }
+            
+            showLoading(true);
+            
+            fetch('/crear_grafico', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    x_column: xColumn,
+                    y_columns: [yColumn],
+                    x_scale: xScale,
+                    y_scale: yScale
+                })
+            })
+            .then(response => response.json())
+            .then(data => {
+                showLoading(false);
+                if (data.exito) {
+                    const chartData = JSON.parse(data.grafico);
+                    renderChart(chartData);
+                    showStatus('Gráfico creado exitosamente', 'success');
+                } else {
+                    showStatus('Error: ' + data.mensaje, 'error');
+                }
+            })
+            .catch(error => {
+                showLoading(false);
+                showStatus('Error creando gráfico: ' + error.message, 'error');
+            });
+        }
+
+        function renderChart(chartData) {
+            const container = document.getElementById('chart-container');
+            
+            container.innerHTML = '';
+            
+            Plotly.newPlot(container, chartData.data, chartData.layout, {
+                displayModeBar: true,
+                modeBarButtonsToRemove: ['pan2d', 'lasso2d', 'select2d']
+            });
+        }
+
+        function showLoading(show) {
+            const loadingElement = document.getElementById('loading');
+            if (loadingElement) {
+                loadingElement.classList.toggle('show', show);
+            }
+        }
+
+        function showStatus(message, type) {
+            const statusDiv = document.getElementById('status-message');
+            if (statusDiv) {
+                statusDiv.textContent = message;
+                statusDiv.className = `status-message status-${type}`;
+                statusDiv.style.display = 'block';
+                setTimeout(() => {
+                    statusDiv.style.display = 'none';
+                }, 3000);
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', function() {
+            document.querySelectorAll('.file-item').forEach(item => {
+                item.addEventListener('click', function() {
+                    document.querySelectorAll('.file-item').forEach(i => i.classList.remove('selected'));
+                    this.classList.add('selected');
+                    loadCSVFile(this.dataset.filename);
+                });
+            });
+            
+            document.getElementById('create-chart').addEventListener('click', createChart);
+            
+            document.getElementById('x-column').addEventListener('change', checkChartButton);
+            
+            document.getElementById('y-column').addEventListener('change', checkChartButton);
+        });
+    </script>
+</body>
+</html>
+
